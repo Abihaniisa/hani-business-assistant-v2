@@ -19,8 +19,28 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("hani") {
+            val keystorePath = System.getenv("HANI_KEYSTORE_FILE")
+                ?: throw GradleException("HANI_KEYSTORE_FILE is not set")
+
+            storeFile = file(keystorePath)
+            storePassword = System.getenv("HANI_STORE_PASSWORD")
+                ?: throw GradleException("HANI_STORE_PASSWORD is not set")
+            keyAlias = System.getenv("HANI_KEY_ALIAS")
+                ?: throw GradleException("HANI_KEY_ALIAS is not set")
+            keyPassword = System.getenv("HANI_KEY_PASSWORD")
+                ?: throw GradleException("HANI_KEY_PASSWORD is not set")
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("hani")
+        }
+
         release {
+            signingConfig = signingConfigs.getByName("hani")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

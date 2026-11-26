@@ -1,4 +1,4 @@
-name: Build Hani Debug APK
+name: Build Hani Release APK
 
 on:
   push:
@@ -8,6 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -23,21 +24,43 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Restore Hani Signing Key
+        run: |
+          echo "$HANI_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/hani-signing-key.jks"
+          test -s "$RUNNER_TEMP/hani-signing-key.jks"
+        env:
+          HANI_KEYSTORE_BASE64: ${{ secrets.HANI_KEYSTORE_BASE64 }}
+
+      - name: Build Release APK
+        run: gradle assembleRelease --no-daemon --stacktrace
+        env:
+          HANI_KEYSTORE_FILE: ${{ runner.temp }}/hani-signing-key.jks
+          HANI_STORE_PASSWORD: ${{ secrets.HANI_STORE_PASSWORD }}
+          HANI_KEY_PASSWORD: ${{ secrets.HANI_KEY_PASSWORD }}
+          HANI_KEY_ALIAS: ${{ secrets.HANI_KEY_ALIAS }}
 
       - name: Verify APK Exists
         run: |
-          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
-          if [ ! -f "$APK_PATH" ]; then
-            echo "Debug APK not found at $APK_PATH"
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -s "$APK_PATH" ]; then
+            echo "Release APK not found."
             exit 1
           fi
           ls -lh "$APK_PATH"
 
-      - name: Upload Hani Debug APK Artifact
+      - name: Verify APK Signature
+        run: |
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "apksigner was not found."
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose --print-certs "$APK_PATH"
+
+      - name: Upload Hani Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: hani-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: hani-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
